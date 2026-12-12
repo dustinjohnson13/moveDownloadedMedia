@@ -20,3 +20,9 @@ Progress is written to stdout and errors to stderr. Exits 1 if any download fail
 (the rest are still moved) and 2 if a directory argument is invalid.
 
 Runs hourly from cron on the home server (see the `homelabs` repo).
+
+## Tests
+
+```
+python3 -m unittest
+```

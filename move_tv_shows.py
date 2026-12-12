@@ -122,7 +122,7 @@ def main(argv: list[str] | None = None) -> int:
     stderr = logging.StreamHandler(sys.stderr)
     stderr.setLevel(logging.WARNING)
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
-                        format="%(levelname)s %(message)s", handlers=[stdout, stderr])
+                        format="%(levelname)s %(message)s", handlers=[stdout, stderr], force=True)
 
     # Accept old Gradle/Ant-style patterns such as "**/*.nfo" as well as "*.nfo"
     exclusions = [p.strip().removeprefix("**/") for p in (args.exclude or DEFAULT_EXCLUSIONS) if p.strip()]
