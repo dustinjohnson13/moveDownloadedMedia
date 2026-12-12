@@ -74,11 +74,12 @@ def run(tv_dir: Path, completed_dir: Path, exclusions: list[str], dry_run: bool)
             log.error("%s is not an existing directory: %s", name, directory)
             return 2
 
-    failures = []
+    moved, skipped, failures = 0, 0, []
     for entry in sorted(completed_dir.iterdir()):
         show = show_name_for(entry.name)
         if show is None:
             log.debug("Skipping (no SxxEyy marker): %s", entry.name)
+            skipped += 1
             continue
 
         show_dir = tv_dir / show
@@ -88,10 +89,13 @@ def run(tv_dir: Path, completed_dir: Path, exclusions: list[str], dry_run: bool)
                 move_directory(entry, show_dir, exclusions, dry_run)
             elif entry.is_file():
                 move_file(entry, show_dir, dry_run)
+            moved += 1
         except OSError as e:
             log.error("Failed to move %s: %s", entry.name, e)
             failures.append(entry.name)
 
+    log.info("%s %d download(s), skipped %d without an SxxEyy marker, %d failed (%s)",
+             "Would move" if dry_run else "Moved", moved, skipped, len(failures), completed_dir)
     if failures:
         log.error("Failed to move %d download(s): %s", len(failures), ", ".join(failures))
         return 1
