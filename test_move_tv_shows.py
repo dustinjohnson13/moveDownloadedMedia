@@ -24,6 +24,19 @@ class ShowNameTest(unittest.TestCase):
     def test_underscores_inside_name_kept(self):
         self.assertEqual(show_name_for("show_name_s1e1"), "show_name")
 
+    def test_site_prefixes_removed(self):
+        self.assertEqual(show_name_for("www.UIndex.org    -    NCIS S23E05 1080p.mkv"), "NCIS")
+        self.assertEqual(show_name_for("www.UIndex.org - Chicago.Fire.S14E01.mkv"), "Chicago Fire")
+        self.assertEqual(show_name_for("[eztv.re] Show.Name.S01E01.mkv"), "Show Name")
+        self.assertEqual(show_name_for("[TGx] [eztv.re] Show S01E01.mkv"), "Show")
+        self.assertEqual(show_name_for("Torrenting.com - Show S01E02.mkv"), "Show")
+        self.assertEqual(show_name_for("www UIndex org    -    Castle Rock S01E01.mkv"), "Castle Rock")
+        self.assertEqual(show_name_for("(www.Site.org) Show S01E01.mkv"), "Show")
+
+    def test_words_that_look_like_domains_kept(self):
+        self.assertEqual(show_name_for("Welcome.to.Plathville.S01E01.mkv"), "Welcome to Plathville")
+        self.assertEqual(show_name_for("9-1-1.Nashville.S01E01.mkv"), "9-1-1 Nashville")
+
     def test_no_marker_or_no_name(self):
         self.assertIsNone(show_name_for("movie.2024.mkv"))
         self.assertIsNone(show_name_for("S01E01.mkv"))
@@ -85,6 +98,21 @@ class MoveTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertTrue((self.done / "random.iso").exists())
         self.assertIn("Moved 0 download(s), skipped 1", out)
+
+    def test_reuses_existing_folder_spelled_differently(self):
+        (self.tv / "Spongebob_Squarepants").mkdir()
+        (self.tv / "Star_Trek:_The_Next_Generation").mkdir()
+        self.touch("SpongeBob.SquarePants.S13E01.mkv")
+        self.touch("www.UIndex.org - Star Trek The Next Generation S01E01.mkv")
+        self.touch("New.Show.S01E01.mkv")
+        self.touch("new show S01E02.mkv")
+        self.run_script()
+        self.assertEqual(self.tv_files(), [
+            "New Show/New.Show.S01E01.mkv",
+            "New Show/new show S01E02.mkv",
+            "Spongebob_Squarepants/SpongeBob.SquarePants.S13E01.mkv",
+            "Star_Trek:_The_Next_Generation/www.UIndex.org - Star Trek The Next Generation S01E01.mkv",
+        ])
 
     def test_replaces_existing_file(self):
         (self.tv / "Show").mkdir()

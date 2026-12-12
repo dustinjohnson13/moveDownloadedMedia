@@ -31,10 +31,19 @@ DEFAULT_EXCLUSIONS = [
 # Everything before the SxxEyy marker is the show name, e.g. "Show.Name.2024.S01E02.720p.mkv"
 SHOW_PATTERN = re.compile(r"^(.*?)S\d{1,2}E\d{1,2}", re.IGNORECASE)
 
+# Release-site tags in front of the show name, e.g. "www.UIndex.org    -    NCIS S01E01"
+# or "[eztv.re] Show.S01E01"; repeated, since some releases stack them.
+SITE_PREFIX = re.compile(
+    r"^\s*(?:\[[^\]]*\]|\(?www[.\s]+[\w-]+[.\s]+[a-z]{2,4}\b\)?|[\w-]+\.(?:com|org|net)\s*-)\s*[-_.:\s]*",
+    re.IGNORECASE,
+)
+
 log = logging.getLogger("move_tv_shows")
 
 
 def show_name_for(name: str) -> str | None:
+    while (stripped := SITE_PREFIX.sub("", name, count=1)) != name:
+        name = stripped
     match = SHOW_PATTERN.match(name)
     if not match:
         return None
@@ -42,6 +51,16 @@ def show_name_for(name: str) -> str | None:
     show = re.sub(r"[\s\-_]+$", "", show)  # drop trailing separators, e.g. "Show - S01E01"
     show = re.sub(r"\s+", " ", show).strip()
     return show or None
+
+
+def folder_key(name: str) -> str:
+    """Show names compared ignoring case and separators: "Spongebob_Squarepants" == "SpongeBob SquarePants"."""
+    return re.sub(r"[\W_]+", "", name).lower()
+
+
+def show_dir_for(tv_dir: Path, show: str, existing: dict[str, str]) -> Path:
+    """Reuse an existing show folder spelled differently, so a show isn't split across two folders."""
+    return tv_dir / existing.setdefault(folder_key(show), show)
 
 
 def is_excluded(path: Path, exclusions: list[str]) -> bool:
@@ -74,6 +93,10 @@ def run(tv_dir: Path, completed_dir: Path, exclusions: list[str], dry_run: bool)
             log.error("%s is not an existing directory: %s", name, directory)
             return 2
 
+    existing: dict[str, str] = {}
+    for d in sorted(p.name for p in tv_dir.iterdir() if p.is_dir()):
+        existing.setdefault(folder_key(d), d)
+
     moved, skipped, failures = 0, 0, []
     for entry in sorted(completed_dir.iterdir()):
         show = show_name_for(entry.name)
@@ -82,7 +105,7 @@ def run(tv_dir: Path, completed_dir: Path, exclusions: list[str], dry_run: bool)
             skipped += 1
             continue
 
-        show_dir = tv_dir / show
+        show_dir = show_dir_for(tv_dir, show, existing)
         log.info("%s%s -> %s", "[dry run] " if dry_run else "", entry.name, show_dir)
         try:
             if entry.is_dir():
