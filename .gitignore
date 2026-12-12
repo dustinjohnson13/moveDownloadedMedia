@@ -1,6 +1,4 @@
-flexget.log*
-*.iml
+__pycache__/
+*.pyc
 .idea/
-build/
-.gradle/
-db-config.sqlite
+*.iml
